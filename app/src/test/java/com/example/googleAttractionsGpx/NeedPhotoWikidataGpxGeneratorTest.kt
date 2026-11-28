@@ -116,6 +116,20 @@ class NeedPhotoWikidataGpxGeneratorTest {
     }
 
     @Test
+    fun sparqlQuery_fallsBackToAnyLanguageLabelWhenPreferredLabelIsEntityId() {
+        val query = NeedPhotoWikidataGpxGenerator.buildSparqlQueryForTest(
+            coordinates = Coordinates(39.463333, -0.325833),
+            radiusKm = 1.0,
+            language = "en"
+        )
+
+        assertTrue(query.contains("?q rdfs:label ?anyLabel"))
+        assertTrue(query.contains("MIN(?anyLabel)"))
+        assertTrue(query.contains("""REGEX(STR(?autoLabel), "^Q[0-9]+$")"""))
+        assertFalse(query.contains("""STRSTARTS(?autoLabel, "Q")"""))
+    }
+
+    @Test
     fun ancestorQuery_walksTwoP279LevelsFromTypeQids() {
         val query = NeedPhotoWikidataGpxGenerator.buildAncestorQueryForTest(
             listOf("Q378427", "Q618779")

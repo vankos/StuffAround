@@ -313,7 +313,10 @@ class NeedPhotoWikidataGpxGenerator(
                     ?q rdfs:label ?autoLabel .
                   }
 
-                  OPTIONAL { ?q rdfs:label ?anyLabel . }
+                  OPTIONAL {
+                    ?q rdfs:label ?anyLabel .
+                    FILTER(!REGEX(STR(?anyLabel), "^Q[0-9]+$"))
+                  }
                 }
                 GROUP BY ?q ?location ?image ?desc ?autoLabel
               }
@@ -324,7 +327,7 @@ class NeedPhotoWikidataGpxGenerator(
                 FILTER (LANG(?instanceOfLabel) = "en")
               }
 
-              BIND(IF(STRSTARTS(?autoLabel, "Q") && BOUND(?fallbackLabel), ?fallbackLabel, ?autoLabel) AS ?qLabel)
+              BIND(IF(REGEX(STR(?autoLabel), "^Q[0-9]+$") && BOUND(?fallbackLabel), ?fallbackLabel, ?autoLabel) AS ?qLabel)
             }
             GROUP BY ?q ?qLabel ?location ?image ?desc
             LIMIT 3000

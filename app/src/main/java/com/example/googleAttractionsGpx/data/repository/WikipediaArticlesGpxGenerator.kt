@@ -56,35 +56,7 @@ class WikipediaArticlesGpxGenerator : GpxGeneratorBase() {
         val places = mutableListOf<WikidataPlace>()
         
         try {
-            val sparqlQuery = """
-            SELECT ?item ?itemLabel ?lat ?lon 
-            (GROUP_CONCAT(DISTINCT ?sitelink; separator=", ") AS ?sitelinks)
-            (GROUP_CONCAT(DISTINCT ?instanceOfLabel; separator=", ") AS ?instanceOfLabels)
-            WHERE {
-                    {
-                     SELECT ?item ?lat ?lon ?sitelink ?instanceOfLabel
-                     WHERE {
-                              SERVICE wikibase:around {
-                                ?item wdt:P625 ?location.
-                                bd:serviceParam wikibase:center "Point(${coordinates.longitude},${coordinates.latitude})"^^geo:wktLiteral.
-                                bd:serviceParam wikibase:radius  "${radiusKm}" .
-                              }
-                              ?item wdt:P625 ?coord .
-                              ?item p:P625/psv:P625 ?coordinate_node .
-                              ?coordinate_node wikibase:geoLatitude ?lat .
-                              ?coordinate_node wikibase:geoLongitude ?lon .
-                            
-                              ?sitelink schema:about ?item .
-                              ?sitelink schema:isPartOf ?wiki .
-                              FILTER(CONTAINS(STR(?wiki), "wikipedia.org"))
-                              OPTIONAL { ?item wdt:P31 ?instanceOf . }
-                              SERVICE wikibase:label { bd:serviceParam wikibase:language "${systemLanguage},en,[AUTO_LANGUAGE]". }
-                    }
-                  }
-              SERVICE wikibase:label { bd:serviceParam wikibase:language "${systemLanguage},en,[AUTO_LANGUAGE]". }
-            }
-            GROUP BY ?item ?itemLabel ?lat ?lon
-            """.trimIndent()
+            val sparqlQuery = buildSparqlQuery(coordinates, radiusKm, systemLanguage)
             
             val encodedQuery = URLEncoder.encode(sparqlQuery, "UTF-8")
             val url = "https://query.wikidata.org/sparql?query=$encodedQuery&format=json"
@@ -102,7 +74,10 @@ class WikipediaArticlesGpxGenerator : GpxGeneratorBase() {
             for (i in 0 until bindings.length()) {
                 val binding = bindings.getJSONObject(i)
                 
-                val label = binding.getJSONObject("itemLabel").getString("value")
+                val label = WikidataLabelResolver.resolve(
+                    preferredLabel = binding.optJSONObject("itemLabel")?.optString("value"),
+                    anyLanguageLabel = binding.optJSONObject("fallbackLabel")?.optString("value"),
+                ).ifBlank { "Unknown" }
                 val wikiLinks = binding.getJSONObject("sitelinks").getString("value")
                 val instanceOf = binding.getJSONObject("instanceOfLabels").getString("value")
 
@@ -127,4 +102,51 @@ class WikipediaArticlesGpxGenerator : GpxGeneratorBase() {
         val wikipediaLinks: String,
         val instanceOf : String
     )
+
+    companion object {
+        internal fun buildSparqlQueryForTest(
+            coordinates: Coordinates,
+            radiusKm: Double,
+            language: String,
+        ): String = buildSparqlQuery(coordinates, radiusKm, language)
+
+        private fun buildSparqlQuery(
+            coordinates: Coordinates,
+            radiusKm: Double,
+            language: String,
+        ): String = """
+            SELECT ?item ?itemLabel ?lat ?lon
+            (MIN(?anyLabel) AS ?fallbackLabel)
+            (GROUP_CONCAT(DISTINCT ?sitelink; separator=", ") AS ?sitelinks)
+            (GROUP_CONCAT(DISTINCT ?instanceOfLabel; separator=", ") AS ?instanceOfLabels)
+            WHERE {
+                    {
+                     SELECT ?item ?lat ?lon ?sitelink ?instanceOfLabel
+                     WHERE {
+                              SERVICE wikibase:around {
+                                ?item wdt:P625 ?location.
+                                bd:serviceParam wikibase:center "Point(${coordinates.longitude},${coordinates.latitude})"^^geo:wktLiteral.
+                                bd:serviceParam wikibase:radius  "$radiusKm" .
+                              }
+                              ?item wdt:P625 ?coord .
+                              ?item p:P625/psv:P625 ?coordinate_node .
+                              ?coordinate_node wikibase:geoLatitude ?lat .
+                              ?coordinate_node wikibase:geoLongitude ?lon .
+
+                              ?sitelink schema:about ?item .
+                              ?sitelink schema:isPartOf ?wiki .
+                              FILTER(CONTAINS(STR(?wiki), "wikipedia.org"))
+                              OPTIONAL { ?item wdt:P31 ?instanceOf . }
+                              SERVICE wikibase:label { bd:serviceParam wikibase:language "$language,en,[AUTO_LANGUAGE]". }
+                    }
+                  }
+              SERVICE wikibase:label { bd:serviceParam wikibase:language "$language,en,[AUTO_LANGUAGE]". }
+              OPTIONAL {
+                  ?item rdfs:label ?anyLabel .
+                  FILTER(!REGEX(STR(?anyLabel), "^Q[0-9]+$"))
+              }
+            }
+            GROUP BY ?item ?itemLabel ?lat ?lon
+        """.trimIndent()
+    }
 }
