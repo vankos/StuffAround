@@ -34,7 +34,7 @@ Open the **Settings** screen (⚙ icon in the top-right corner):
 - **Places API Key** — Google Places API key (Nearby Search).
 - **TripAdvisor API Key** — TripAdvisor Content API key.
 - **iNaturalist Username** — your iNaturalist login for filtering unobserved species.
-- **Need a photo → Exclusion categories** — `instance of` categories to skip when generating photo routes.
+- **Need a photo → Exclusion categories** — `instance of` categories to skip when generating photo routes. A category also matches the item's `P279` parents and grandparents, so excluding `award` hides `literary award` as well.
 
 Default exclusions for **Need a photo**:
 
@@ -48,6 +48,8 @@ Default exclusions for **Need a photo**:
 - `battle`
 - `ancient city`
 - `siege`
+
+Resolved parent categories are cached for the app session, so repeated generations around the same area do not query them again.
 
 ## Usage
 
