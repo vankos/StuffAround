@@ -2,15 +2,17 @@ package com.example.googleAttractionsGpx.data.repository
 
 /**
  * The WDQS `wikibase:label` service falls back to the entity ID (for example
- * `Q12345`) when an item has no label in any of the requested languages. The
- * SPARQL queries also fetch a label in any language, and this picks it when the
- * preferred label is missing, so waypoints do not show a bare Q-id.
+ * `Q12345`) when an item has no label in any of the requested languages. Such
+ * items get a label in any language from a small follow-up query, and this
+ * picks it so waypoints do not show a bare Q-id.
  */
 internal object WikidataLabelResolver {
 
     private val ENTITY_ID = Regex("""^Q[0-9]+$""")
 
     fun isEntityId(label: String?): Boolean = label != null && ENTITY_ID.matches(label.trim())
+
+    fun needsFallback(label: String?): Boolean = label.isNullOrBlank() || isEntityId(label)
 
     /**
      * Returns [preferredLabel] unless it is blank or an entity ID, in which case

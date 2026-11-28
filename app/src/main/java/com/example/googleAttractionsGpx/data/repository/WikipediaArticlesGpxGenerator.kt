@@ -14,6 +14,7 @@ class WikipediaArticlesGpxGenerator : GpxGeneratorBase() {
     
     private val systemLanguage = Locale.getDefault().language
     private val wikidataWikipediaService = WikidataWikipediaService(systemLanguage)
+    private val labelService = WikidataLabelService()
     
     override fun getData(coordinates: Coordinates, radiusMeters: Int): List<PointData> {
         val pointDataList = mutableListOf<PointData>()
@@ -74,10 +75,8 @@ class WikipediaArticlesGpxGenerator : GpxGeneratorBase() {
             for (i in 0 until bindings.length()) {
                 val binding = bindings.getJSONObject(i)
                 
-                val label = WikidataLabelResolver.resolve(
-                    preferredLabel = binding.optJSONObject("itemLabel")?.optString("value"),
-                    anyLanguageLabel = binding.optJSONObject("fallbackLabel")?.optString("value"),
-                ).ifBlank { "Unknown" }
+                val label = binding.optJSONObject("itemLabel")?.optString("value").orEmpty()
+                val itemUrl = binding.getJSONObject("item").getString("value")
                 val wikiLinks = binding.getJSONObject("sitelinks").getString("value")
                 val instanceOf = binding.getJSONObject("instanceOfLabels").getString("value")
 
@@ -85,20 +84,30 @@ class WikipediaArticlesGpxGenerator : GpxGeneratorBase() {
                 val lat = binding.getJSONObject("lat").getDouble("value")
                 val lon = binding.getJSONObject("lon").getDouble("value")
                 
-                places.add(WikidataPlace( label, lat, lon, wikiLinks, instanceOf))
+                places.add(WikidataPlace(label, lat, lon, itemUrl, wikiLinks, instanceOf))
             }
             
         } catch (e: Exception) {
             e.printStackTrace()
         }
-        
-        return places
+
+        val needingFallback = places.filter { WikidataLabelResolver.needsFallback(it.label) }
+        val fallbackLabels = labelService.fetchAnyLanguageLabels(needingFallback.map { it.itemUrl })
+
+        return places.map { place ->
+            place.copy(
+                label = WikidataLabelResolver
+                    .resolve(place.label, fallbackLabels[place.itemUrl])
+                    .ifBlank { "Unknown" }
+            )
+        }
     }
     
     private data class WikidataPlace(
         val label: String,
         val latitude: Double,
         val longitude: Double,
+        val itemUrl: String,
         val wikipediaLinks: String,
         val instanceOf : String
     )
@@ -116,7 +125,6 @@ class WikipediaArticlesGpxGenerator : GpxGeneratorBase() {
             language: String,
         ): String = """
             SELECT ?item ?itemLabel ?lat ?lon
-            (MIN(?anyLabel) AS ?fallbackLabel)
             (GROUP_CONCAT(DISTINCT ?sitelink; separator=", ") AS ?sitelinks)
             (GROUP_CONCAT(DISTINCT ?instanceOfLabel; separator=", ") AS ?instanceOfLabels)
             WHERE {
@@ -141,10 +149,6 @@ class WikipediaArticlesGpxGenerator : GpxGeneratorBase() {
                     }
                   }
               SERVICE wikibase:label { bd:serviceParam wikibase:language "$language,en,[AUTO_LANGUAGE]". }
-              OPTIONAL {
-                  ?item rdfs:label ?anyLabel .
-                  FILTER(!REGEX(STR(?anyLabel), "^Q[0-9]+$"))
-              }
             }
             GROUP BY ?item ?itemLabel ?lat ?lon
         """.trimIndent()

@@ -46,4 +46,13 @@ class WikidataLabelResolverTest {
         assertTrue(WikidataLabelResolver.isEntityId("Q132783"))
         assertFalse(WikidataLabelResolver.isEntityId("Q132783a"))
     }
+
+    @Test
+    fun onlyMissingOrEntityIdLabelsNeedFallback() {
+        assertTrue(WikidataLabelResolver.needsFallback(null))
+        assertTrue(WikidataLabelResolver.needsFallback("  "))
+        assertTrue(WikidataLabelResolver.needsFallback("Q132783"))
+        assertFalse(WikidataLabelResolver.needsFallback("Эрмитаж"))
+        assertFalse(WikidataLabelResolver.needsFallback("Qatar"))
+    }
 }
