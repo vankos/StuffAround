@@ -17,13 +17,7 @@ class OsmPlaceGpxGenerator : GpxGeneratorBase() {
             radiusMeters
         )
         
-        return osmPlaces.map { osmPlace ->
-            PointData(
-                coordinates = Coordinates(osmPlace.lat, osmPlace.lon),
-                name = osmPlace.name,
-                description = osmPlace.description
-            )
-        }
+        return osmPlaces.map { it.toPointData() }
     }
 
     private fun fetchOverpassAttractions(lat: Double, lon: Double, radius: Int): List<OsmPlace> {
@@ -173,51 +167,33 @@ class OsmPlaceGpxGenerator : GpxGeneratorBase() {
             val nameEn = tags.optString("name:en", "")
             val nameDefault = tags.optString("name", "")
 
-            // Priority: Russian, then English, then default
-            val name = when {
-                nameRu.isNotBlank() -> nameRu
-                nameEn.isNotBlank() -> nameEn
-                nameDefault.isNotBlank() -> nameDefault
-                else -> "Unknown Place"
+            // Place type parts are used both in the description and as the name fallback
+            val typeParts = PLACE_TYPE_TAGS.mapNotNull { (tag, label) ->
+                tags.optString(tag, "")
+                    .takeIf { it.isNotBlank() }
+                    ?.let { "$label: $it" }
             }
 
             // Build description from available tags
-            val descriptionParts = mutableListOf<String>()
-            
-            // Add tourism type if available
-            val tourism = tags.optString("tourism", "")
-            if (tourism.isNotBlank()) {
-                descriptionParts.add("Tourism: $tourism")
-            }
-            
-            // Add leisure type if available
-            val leisure = tags.optString("leisure", "")
-            if (leisure.isNotBlank()) {
-                descriptionParts.add("Leisure: $leisure")
-            }
-            
-            // Add historic type if available
-            val historic = tags.optString("historic", "")
-            if (historic.isNotBlank()) {
-                descriptionParts.add("Historic: $historic")
-            }
-            
-            // Add natural feature if available
-            val natural = tags.optString("natural", "")
-            if (natural.isNotBlank()) {
-                descriptionParts.add("Natural: $natural")
-            }
-            
-            // Add description tag if available
-            val description = tags.optString("description", "")
-            if (description.isNotBlank()) {
-                descriptionParts.add(description)
+            val descriptionParts = typeParts.toMutableList()
+            val descriptionTag = tags.optString("description", "")
+            if (descriptionTag.isNotBlank()) {
+                descriptionParts.add(descriptionTag)
             }
 
             val finalDescription = if (descriptionParts.isNotEmpty()) {
                 descriptionParts.joinToString("; ")
             } else {
                 "OSM Place"
+            }
+
+            // Priority: Russian, then English, then default, then place type
+            val name = when {
+                nameRu.isNotBlank() -> nameRu
+                nameEn.isNotBlank() -> nameEn
+                nameDefault.isNotBlank() -> nameDefault
+                typeParts.isNotEmpty() -> typeParts.first()
+                else -> finalDescription
             }
 
             if (lat != 0.0 && lon != 0.0 && name.isNotBlank()) {
@@ -228,6 +204,12 @@ class OsmPlaceGpxGenerator : GpxGeneratorBase() {
         return result
     }
 
+    private fun OsmPlace.toPointData() = PointData(
+        coordinates = Coordinates(lat, lon),
+        name = name,
+        description = description,
+    )
+
     private data class OsmPlace(
         val name: String,
         val lat: Double,
@@ -235,7 +217,39 @@ class OsmPlaceGpxGenerator : GpxGeneratorBase() {
         val description: String
     )
 
-    private companion object {
+    companion object {
+        // Order defines which type is used as the name when the place has no name
+        val PLACE_TYPE_TAGS = listOf(
+            "tourism" to "Tourism",
+            "leisure" to "Leisure",
+            "historic" to "Historic",
+            "natural" to "Natural",
+            "amenity" to "Amenity",
+            "landuse" to "Land use",
+            "man_made" to "Man made",
+            "boundary" to "Boundary",
+            "waterway" to "Waterway",
+            "route" to "Route",
+            "attraction" to "Attraction",
+            "barrier" to "Barrier",
+            "abandoned:amenity" to "Abandoned amenity",
+            "geological" to "Geological",
+            "aerialway" to "Aerialway",
+            "railway" to "Railway",
+            "highway" to "Highway",
+        )
+
+        internal fun parseOverpassJsonForTest(jsonResponse: String): List<PointData> {
+            val generator = OsmPlaceGpxGenerator()
+            return generator.parseOverpassJson(jsonResponse).map { point ->
+                PointData(
+                    coordinates = Coordinates(point.lat, point.lon),
+                    name = point.name,
+                    description = point.description,
+                )
+            }
+        }
+
         const val OVERPASS_ENDPOINT = "https://overpass-api.de/api/interpreter"
         const val USER_AGENT = "GoogleAttractionsGpx/1.0 (OSM Overpass)"
         const val CONNECT_TIMEOUT_MS = 15_000
