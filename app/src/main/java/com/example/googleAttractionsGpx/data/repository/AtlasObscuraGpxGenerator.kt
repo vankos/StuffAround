@@ -3,15 +3,16 @@ package com.example.googleAttractionsGpx.data.repository
 import android.content.Context
 import com.example.googleAttractionsGpx.domain.models.Coordinates
 import com.example.googleAttractionsGpx.domain.models.PointData
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONArray
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.TimeUnit
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.pow
@@ -157,21 +158,23 @@ private fun parseAtlasPoints(raw: String): List<AtlasObscuraPoint> {
 }
 
 private fun downloadAtlasPoints(): String {
-    val connection = URL(AtlasObscuraGpxGenerator.POINTS_URL).openConnection() as HttpURLConnection
-    try {
-        connection.requestMethod = "GET"
-        connection.setRequestProperty("User-Agent", AtlasObscuraGpxGenerator.USER_AGENT)
-        connection.setRequestProperty("Accept", "application/json")
-        connection.connectTimeout = AtlasObscuraGpxGenerator.CONNECT_TIMEOUT_MS
-        connection.readTimeout = AtlasObscuraGpxGenerator.READ_TIMEOUT_MS
-
-        val responseCode = connection.responseCode
-        if (responseCode != HttpURLConnection.HTTP_OK) {
-            throw IOException("Atlas Obscura returned HTTP $responseCode")
+    // Android's HttpURLConnection only speaks HTTP/1.1, and Cloudflare on atlasobscura.com
+    // answers such requests with 403; OkHttp negotiates HTTP/2 and gets the data.
+    val client = OkHttpClient.Builder()
+        .connectTimeout(AtlasObscuraGpxGenerator.CONNECT_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+        .readTimeout(AtlasObscuraGpxGenerator.READ_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+        .build()
+    val request = Request.Builder()
+        .url(AtlasObscuraGpxGenerator.POINTS_URL)
+        .header("User-Agent", AtlasObscuraGpxGenerator.USER_AGENT)
+        .header("Accept", "application/json")
+        .build()
+    client.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) {
+            throw IOException("Atlas Obscura returned HTTP ${response.code}")
         }
-        return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-    } finally {
-        connection.disconnect()
+        return response.body?.string()
+            ?: throw IOException("Atlas Obscura returned an empty response")
     }
 }
 
