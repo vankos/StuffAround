@@ -85,6 +85,7 @@ val ALL_SOURCES = listOf(
     SourceDef("osm",      "OpenStreetMap",  "Free & community-mapped"),
     SourceDef("trip",     "TripAdvisor",    "Reviews & ratings",             requiresApiKey = true),
     SourceDef("wikidata", "Wikidata",       "Encyclopedic attractions"),
+    SourceDef("atlas",    "Atlas Obscura",  "Curious places, downloaded once"),
     SourceDef("inat",     "iNaturalist",    "Nature observations"),
     SourceDef("wiki",     "Wikipedia",      "Articles about places"),
     SourceDef("nophoto",  "Need a photo",   "Wikidata objects without photos — photograph them!"),
@@ -165,7 +166,7 @@ fun GpxGeneratorScreen(onNavigateToSettings: () -> Unit = {}) {
         settingsRepository.iNaturalistUsername
     ) {
         buildSet {
-            addAll(listOf("osm", "wikidata", "wiki", "nophoto"))
+            addAll(listOf("osm", "wikidata", "atlas", "wiki", "nophoto"))
             if (settingsRepository.googleApiKey.isNotBlank()) add("google")
             if (settingsRepository.tripAdvisorApiKey.isNotBlank()) add("trip")
             if (settingsRepository.iNaturalistUsername.isNotBlank()) add("inat")
@@ -203,6 +204,7 @@ fun GpxGeneratorScreen(onNavigateToSettings: () -> Unit = {}) {
         "osm"      -> OsmPlaceGpxGenerator()
         "trip"     -> TripAdvisorGpxGenerator(settings.tripAdvisorApiKey)
         "wikidata" -> WikidataAttractionsGpxGenerator()
+        "atlas"    -> AtlasObscuraGpxGenerator(context)
         "inat"     -> INaturalistGpxGenerator(settings.iNaturalistUsername, context)
         "wiki"     -> WikipediaArticlesGpxGenerator()
         "nophoto"  -> NeedPhotoWikidataGpxGenerator(settings.needPhotoExclusions)
@@ -676,6 +678,7 @@ private fun sourceEmoji(id: String) = when (id) {
     "osm"      -> "\uD83D\uDDFA"
     "trip"     -> "\u2708"
     "wikidata" -> "\u2B50"
+    "atlas"    -> "\uD83E\uDDED"
     "inat"     -> "\uD83C\uDF3F"
     "wiki"     -> "\uD83D\uDCD6"
     "nophoto"  -> "\uD83D\uDCF7"

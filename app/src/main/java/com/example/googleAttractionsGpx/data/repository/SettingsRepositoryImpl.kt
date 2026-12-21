@@ -22,6 +22,7 @@ class SettingsRepositoryImpl
             "osm"      to "#2196F3",
             "trip"     to "#E53935",
             "wikidata" to "#9C27B0",
+            "atlas"    to "#795548",
             "inat"     to "#FF9800",
             "wiki"     to "#607D8B",
             "nophoto"  to "#00BCD4",

@@ -6,6 +6,8 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
+    <!-- Atlas Obscura points are a re-downloadable cache, no need to back them up -->
+    <exclude domain="file" path="atlas_obscura_points.json"/>
     <!--
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>

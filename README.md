@@ -10,9 +10,12 @@ An Android app that generates GPX files with points of interest around given coo
 | **OpenStreetMap (Overpass)** | Tourist objects from OSM | Not required |
 | **TripAdvisor** | Attractions via TripAdvisor Content API | Required |
 | **Wikidata** | Cultural heritage objects from Wikidata | Not required |
+| **Atlas Obscura** | Curious places from the Atlas Obscura map, downloaded once | Not required |
 | **Wikipedia** | Wikipedia articles by geo-coordinates | Not required |
 | **iNaturalist** | Species not yet observed by the user within ±15 days of today | Not required |
 | **Need a photo** | Wikidata objects without photos, useful for photo-mapping routes | Not required |
+
+**Atlas Obscura** downloads the full list of places (~850 KB, 32k+ points) once and stores it in the app's files directory, so later generations only compute which points fall inside the radius. The cache expires after 3 months: the app then tries to download a fresh copy, and if that fails the existing cache is kept and used. Each waypoint's description links to the place page on atlasobscura.com. The cache file is excluded from Android backups.
 
 ## Requirements
 
