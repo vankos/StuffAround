@@ -4,6 +4,20 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val appVersionName = project.findProperty("versionName")?.toString() ?: "1.0.0"
+
+// Release tags look like v2026.12.21 or v2026.12.21.1 (second release of the day).
+// versionCode has to grow with every release: YYYYMMDD * 100 + release number of the day.
+fun versionCodeFor(versionName: String): Int {
+    val parts = versionName.split(".").mapNotNull { it.trim().toIntOrNull() }
+    if (parts.size < 3 || parts[0] < 2000) return 1
+    val year = parts[0]
+    val month = parts[1]
+    val day = parts[2]
+    val releaseOfDay = parts.getOrElse(3) { 0 }
+    return year * 1_000_000 + month * 10_000 + day * 100 + releaseOfDay
+}
+
 android {
     namespace = "com.example.googleAttractionsGpx"
     compileSdk = 35
@@ -12,8 +26,8 @@ android {
         applicationId = "com.example.googleAttractionsGpx"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = project.findProperty("versionName")?.toString() ?: "1.0.0"
+        versionCode = versionCodeFor(appVersionName)
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
